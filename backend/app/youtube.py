@@ -117,6 +117,43 @@ _SCRIPTHAUL = "https://api.scripthaul.com"
 _SCRIPTHAUL_FINAL = {"NoCaptions": "no_captions", "Unavailable": "unavailable", "NotFound": "unavailable"}
 
 
+# ScriptHaul credits left, as last reported, and when (monotonic seconds).
+_balance: dict = {"credits": None, "at": 0.0}
+
+
+def _remember_balance(value) -> None:
+    import time
+
+    try:
+        _balance.update(credits=int(value), at=time.monotonic())
+    except (TypeError, ValueError):
+        pass
+
+
+def _scripthaul_key() -> str:
+    from .config import settings
+
+    # Keys pasted into a dashboard often carry a trailing newline or space, which headers refuse.
+    return "".join(settings.scripthaul_api_key.split())
+
+
+def transcript_source() -> dict:
+    """Where new videos' transcripts come from, and ScriptHaul's credits left (free to ask)."""
+    import time
+
+    key = _scripthaul_key()
+    if not key:
+        return {"provider": "youtube", "credits": None}
+    if _balance["credits"] is None or time.monotonic() - _balance["at"] > 60:
+        try:
+            r = httpx.get(f"{_SCRIPTHAUL}/v1/account", headers={"Authorization": f"Bearer {key}"}, timeout=10)
+            if r.status_code == 200:
+                _remember_balance(((r.json().get("credits") or {}).get("available")))
+        except (httpx.HTTPError, ValueError):
+            pass
+    return {"provider": "scripthaul", "credits": _balance["credits"]}
+
+
 def fetch_transcript_scripthaul(video_id: str, api_key: str) -> tuple[str, list[dict]]:
     """(language_code, segments) from ScriptHaul, which fetches captions from YouTube for us.
 
@@ -144,6 +181,7 @@ def fetch_transcript_scripthaul(video_id: str, api_key: str) -> tuple[str, list[
                 continue
             break
 
+    _remember_balance(r.headers.get("x-credits-balance"))
     if r.status_code != 200 or not data.get("ok"):
         kind = data.get("errorClass", "")
         if kind in _SCRIPTHAUL_FINAL:
@@ -171,10 +209,7 @@ def get_transcript(video_id: str) -> tuple[str, list[dict]]:
     YouTube directly (which hosting servers are often refused)."""
     import logging
 
-    from .config import settings
-
-    # Keys pasted into a dashboard often carry a trailing newline or space, which headers refuse.
-    key = "".join(settings.scripthaul_api_key.split())
+    key = _scripthaul_key()
     if key:
         try:
             return fetch_transcript_scripthaul(video_id, key)

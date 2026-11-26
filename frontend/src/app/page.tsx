@@ -15,6 +15,7 @@ import { QueuePanel } from "@/components/QueuePanel";
 import { ServerStatus } from "@/components/ServerStatus";
 import { SummaryPanel, type SummaryStore } from "@/components/SummaryPanel";
 import { Tafrigh } from "@/components/Tafrigh";
+import { TranscriptSourceBadge } from "@/components/TranscriptSourceBadge";
 
 const MAX_VIDEOS = 5;
 
@@ -45,6 +46,7 @@ export default function Home() {
   const adillah = useAdillah(videos);
 
   const [pasteFor, setPasteFor] = useState("");
+  const [loads, setLoads] = useState(0); // counts video loads, to refresh the fetches-left badge
   const keys = useKeys();
 
   // Analyses that paused (for example, before the visitor added a key) restart once a key is added.
@@ -113,6 +115,7 @@ export default function Home() {
       }
     } finally {
       setLoading(false);
+      setLoads((n) => n + 1);
     }
   }
 
@@ -150,7 +153,10 @@ export default function Home() {
   if (!current) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-2xl flex-col items-center justify-center gap-6 px-4 text-center">
-        <KeysButton openOnStart />
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <KeysButton openOnStart />
+          <TranscriptSourceBadge refresh={loads} />
+        </div>
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
           Understand any video <span className="text-accent">in seconds</span>
         </h1>
@@ -197,6 +203,7 @@ export default function Home() {
           <span className="shrink-0">
             <KeysButton />
           </span>
+          <TranscriptSourceBadge refresh={loads} />
           {videos.map((v, i) => (
             <div
               key={v.id}

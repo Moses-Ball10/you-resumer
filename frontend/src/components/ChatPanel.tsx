@@ -1,5 +1,6 @@
 "use client";
 
+import { CopyButton, plainAiText } from "./CopyButton";
 import { useEffect, useRef, useState } from "react";
 import { streamChat, type ChatMessage, type Video } from "@/lib/api";
 import type { TaskQueue } from "@/lib/queue";
@@ -103,10 +104,15 @@ export function ChatPanel({ videos, onSeek, queue, chats, setChats }: Props) {
               </div>
               <div dir="auto" className="max-w-[95%] space-y-2">
                 {turn.answer && <RichText text={turn.answer} onSeek={onSeek} />}
-                {turn.answer && turn.model && !busy && (
-                  <p className="text-xs text-muted" title="The AI provider and model that wrote this answer">
-                    Answered by {turn.model}
-                  </p>
+                {turn.answer && !busy && (
+                  <div className="flex items-center gap-2">
+                    <CopyButton text={() => plainAiText(turn.answer)} title="Copy this answer" />
+                    {turn.model && (
+                      <p className="text-xs text-muted" title="The AI provider and model that wrote this answer">
+                        Answered by {turn.model}
+                      </p>
+                    )}
+                  </div>
                 )}
                 {task && busy && (
                   <TaskStatusLine task={task} position={queue.position(task.id)} onCancel={() => queue.cancel(task.id)} />
@@ -120,7 +126,16 @@ export function ChatPanel({ videos, onSeek, queue, chats, setChats }: Props) {
         <div ref={bottom} />
       </div>
       {turns.length > 0 && (
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-2">
+          <CopyButton
+            title="Copy the whole conversation"
+            text={() =>
+              turns
+                .filter((t) => t.answer)
+                .map((t) => `Q: ${t.question}\n\n${plainAiText(t.answer)}`)
+                .join("\n\n---\n\n")
+            }
+          />
           <button
             onClick={clearChat}
             disabled={chatBusy}

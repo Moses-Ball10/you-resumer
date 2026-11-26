@@ -1,6 +1,6 @@
 import { TYPES } from "@/components/evidenceStyle";
 import { API_URL, type Evidence, type Video } from "./api";
-import { plainText, quoteText, type Doc } from "./tafrigh";
+import { quoteText, type Doc } from "./tafrigh";
 
 function fileName(title: string, ext: string): string {
   const base = (title || "transcript").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80);
@@ -16,8 +16,8 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function copyText(doc: Doc): Promise<void> {
-  const text = plainText(doc);
+/** Puts text on the clipboard. */
+export async function copyPlain(text: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text);
   } catch {

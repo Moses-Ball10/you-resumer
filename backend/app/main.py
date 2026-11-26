@@ -15,7 +15,7 @@ from . import adillah, llm, pdf, prompts, sources
 from .config import settings
 from .db import Adillah, AdillahPacket, Summary, Video, engine, get_session, init_db
 from .transcript import chunk_segments, full_text_with_times, guess_language, parse_pasted, retrieve, shares_words
-from .youtube import VideoError, extract_video_id, fetch_title, get_transcript
+from .youtube import VideoError, extract_video_id, fetch_title, get_transcript, transcript_source
 
 # Roughly what fits in a small model's context together with the instructions.
 SUMMARY_PART_CHARS = 12_000
@@ -112,6 +112,12 @@ def _save_video(session: Session, video_id: str, title: str, language: str, segm
 class LoadVideoIn(BaseModel):
     url: str = Field(max_length=500)
     cached_only: bool = False  # the app asks for a saved copy first, then fetches captions itself
+
+
+@app.get("/api/transcripts/source")
+async def transcripts_source():
+    """Which service fetches new videos' transcripts, and how many fetches it has left."""
+    return await run_in_threadpool(transcript_source)
 
 
 @app.post("/api/videos")

@@ -88,6 +88,18 @@ export async function ping(signal?: AbortSignal): Promise<boolean> {
   }
 }
 
+export type TranscriptSource = { provider: "scripthaul" | "youtube"; credits: number | null };
+
+/** Which service fetches new videos' transcripts on the server, and how many fetches remain. */
+export async function transcriptSource(): Promise<TranscriptSource | null> {
+  try {
+    const r = await fetch(api("/api/transcripts/source"));
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 export type SummaryLanguage = "auto" | "en" | "ar" | "fr";
 
 /** Handlers for the progress stream the backend sends for summaries and chat. */

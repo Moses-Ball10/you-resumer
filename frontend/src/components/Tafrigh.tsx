@@ -1,11 +1,12 @@
 "use client";
 
+import { CopyButton } from "./CopyButton";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Video } from "@/lib/api";
 import type { AdillahRun } from "@/lib/adillah";
-import { copyText, downloadOrganizedPdf, downloadWord, printPdf } from "@/lib/export";
+import { downloadOrganizedPdf, downloadWord, printPdf } from "@/lib/export";
 import { getPosition, isPlaying, subscribe, subscribePlaying, togglePlay } from "@/lib/playback";
-import { buildDoc, wordAt, type Doc, type Unit } from "@/lib/tafrigh";
+import { buildDoc, plainText, wordAt, type Doc, type Unit } from "@/lib/tafrigh";
 import { reference, STATUS, toArabicDigits, TYPES } from "./evidenceStyle";
 
 type Props = {
@@ -81,13 +82,10 @@ export function Tafrigh({ video, videoIndex, onSeek, run, onStart, onStop }: Pro
 
   const [making, setMaking] = useState(false);
 
-  async function exportAs(kind: "copy" | "word" | "pdf" | "print") {
+  async function exportAs(kind: "word" | "pdf" | "print") {
     const title = video.title || video.id;
     try {
-      if (kind === "copy") {
-        await copyText(doc);
-        flash("Copied");
-      } else if (kind === "word") {
+      if (kind === "word") {
         await downloadWord(doc, title, rtl);
       } else if (kind === "pdf") {
         setMaking(true);
@@ -126,7 +124,7 @@ export function Tafrigh({ video, videoIndex, onSeek, run, onStart, onStop }: Pro
             <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} className="accent-[var(--accent)]" />
             Follow<span className="hidden sm:inline"> video</span>
           </label>
-          <ToolButton onClick={() => exportAs("copy")}>Copy</ToolButton>
+          <CopyButton text={() => plainText(doc)} title="Copy the full transcript" />
           <ToolButton onClick={() => exportAs("word")}>Word</ToolButton>
           <ToolButton onClick={() => exportAs("print")}>Print</ToolButton>
           <button

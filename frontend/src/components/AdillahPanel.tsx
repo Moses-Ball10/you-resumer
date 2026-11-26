@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Evidence, EvidenceType, Video } from "@/lib/api";
 import type { AdillahRun } from "@/lib/adillah";
+import { CopyButton } from "./CopyButton";
 import { STATUS, toArabicDigits, TYPES } from "./evidenceStyle";
 
 function gradeColor(grade: string): string {
@@ -80,6 +81,13 @@ export function AdillahPanel({ video, videoIndex, onSeek, run, onRestart }: Prop
 
         {data && !busy && (
           <div className="mt-auto flex flex-wrap items-center justify-end gap-3 border-t border-line pt-3">
+            {shown.length > 0 && (
+              <CopyButton
+                text={() => shown.map(evidenceText).join("\n\n")}
+                title="Copy the evidence shown"
+                className="order-last"
+              />
+            )}
             {run?.model && (
               <span className="mr-auto text-xs text-muted" title="The AI provider and model that found the evidence">
                 Found by {run.model} · texts from the Qur&apos;an and hadith collections
@@ -243,4 +251,23 @@ function SayingBody({ item }: { item: Evidence }) {
       {item.person && <p className="font-arabic text-sm font-bold text-fg">— {item.person}</p>}
     </>
   );
+}
+
+/** One evidence item as plain Arabic text: type and times, the verified wording, then its source. */
+function evidenceText(item: Evidence): string {
+  const lines = [`${TYPES[item.type].label} (${item.labels.join("، ")})`];
+  if (item.type === "ayah" && item.text) {
+    const range =
+      item.ayah_to && item.ayah_to !== item.ayah_from ? `${item.ayah_from}–${item.ayah_to}` : `${item.ayah_from}`;
+    lines.push(`﴿ ${item.text} ﴾`, `[${item.surah_name}: ${range}]`);
+  } else {
+    lines.push(`«${item.said}»`);
+  }
+  if (item.type === "hadith") {
+    if (item.narrator) lines.push(`الراوي: ${item.narrator}`);
+    if (item.collection_name) lines.push(`المصدر: ${item.collection_name} (${item.number ?? ""})`);
+    if (item.grades?.length) lines.push(`الحكم: ${item.grades.map((g) => (g.by ? `${g.by}: ${g.grade}` : g.grade)).join("، ")}`);
+  }
+  if ((item.type === "athar" || item.type === "qawl") && item.person) lines.push(`— ${item.person}`);
+  return lines.join("\n");
 }
