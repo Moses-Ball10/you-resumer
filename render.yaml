@@ -20,6 +20,9 @@ services:
       # (never committed). Without it the app still works but forgets results on each restart.
       - key: DATABASE_URL
         sync: false
+      # ScriptHaul key: YouTube captions fetched for us (YouTube blocks Render). Entered in the dashboard.
+      - key: SCRIPTHAUL_API_KEY
+        sync: false
       - key: FRONTEND_HOST
         fromService:
           type: web

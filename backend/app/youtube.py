@@ -110,3 +110,74 @@ def fetch_transcript(video_id: str) -> tuple[str, list[dict]]:
     if not segments:
         raise VideoError("no_captions", "This video's captions are empty.")
     return chosen.language_code, segments
+
+
+_SCRIPTHAUL = "https://api.scripthaul.com"
+# ScriptHaul's error classes that mean "not this video" rather than "the service had a problem".
+_SCRIPTHAUL_FINAL = {"NoCaptions": "no_captions", "Unavailable": "unavailable", "NotFound": "unavailable"}
+
+
+def fetch_transcript_scripthaul(video_id: str, api_key: str) -> tuple[str, list[dict]]:
+    """(language_code, segments) from ScriptHaul, which fetches captions from YouTube for us.
+
+    One credit per video it has not delivered before; repeats come from its cache for free.
+    """
+    import time
+
+    headers = {"Authorization": f"Bearer {api_key}"}
+    params = {"video_id": video_id, "format": "json"}
+    url = f"{_SCRIPTHAUL}/v1/transcript"
+    deadline = time.monotonic() + 90
+    with httpx.Client(timeout=30, headers=headers) as client:
+        while True:
+            try:
+                r = client.get(url, params=params)
+            except httpx.HTTPError as e:
+                raise VideoError("fetch_failed", f"Could not reach the transcript service ({type(e).__name__}).")
+            data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+            if r.status_code == 202 and data.get("poll_url"):
+                # Still fetching on their side: ask again at the address they gave.
+                if time.monotonic() > deadline:
+                    raise VideoError("fetch_failed", "The transcript service took too long.")
+                time.sleep(2)
+                url, params = httpx.URL(_SCRIPTHAUL).join(data["poll_url"]), None
+                continue
+            break
+
+    if r.status_code != 200 or not data.get("ok"):
+        kind = data.get("errorClass", "")
+        if kind in _SCRIPTHAUL_FINAL:
+            raise VideoError(_SCRIPTHAUL_FINAL[kind], data.get("message") or "This video has no captions.")
+        raise VideoError("fetch_failed", f"Transcript service: {kind or r.status_code} {data.get('message', '')}".strip())
+
+    cues = [c for c in data.get("cues", []) if str(c.get("text", "")).strip()]
+    segments = []
+    for i, c in enumerate(cues):
+        start, end = float(c["start"]), float(c.get("end", c["start"]))
+        # Auto-generated cues overlap (each starts before the previous one ends): stop at the next one.
+        if i + 1 < len(cues):
+            end = min(end, float(cues[i + 1]["start"])) if float(cues[i + 1]["start"]) > start else end
+        segments.append(
+            {"start": round(start, 2), "duration": round(max(end - start, 0), 2), "text": " ".join(str(c["text"]).split())}
+        )
+    if not segments:
+        raise VideoError("no_captions", "This video's captions are empty.")
+    language = (data.get("language") or {}).get("delivered") or "en"
+    return language, segments
+
+
+def get_transcript(video_id: str) -> tuple[str, list[dict]]:
+    """ScriptHaul first when a key is set; if it fails for a reason other than the video itself,
+    YouTube directly (which hosting servers are often refused)."""
+    import logging
+
+    from .config import settings
+
+    if settings.scripthaul_api_key:
+        try:
+            return fetch_transcript_scripthaul(video_id, settings.scripthaul_api_key)
+        except VideoError as e:
+            if e.code != "fetch_failed":
+                raise
+            logging.getLogger(__name__).warning("ScriptHaul failed for %s: %s", video_id, e.message)
+    return fetch_transcript(video_id)

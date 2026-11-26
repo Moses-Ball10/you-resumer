@@ -15,7 +15,7 @@ from . import adillah, llm, pdf, prompts, sources
 from .config import settings
 from .db import Adillah, AdillahPacket, Summary, Video, engine, get_session, init_db
 from .transcript import chunk_segments, full_text_with_times, guess_language, parse_pasted, retrieve, shares_words
-from .youtube import VideoError, extract_video_id, fetch_title, fetch_transcript
+from .youtube import VideoError, extract_video_id, fetch_title, get_transcript
 
 # Roughly what fits in a small model's context together with the instructions.
 SUMMARY_PART_CHARS = 12_000
@@ -124,7 +124,7 @@ async def load_video(body: LoadVideoIn, request: Request, session: Session = Dep
         if body.cached_only:
             raise VideoError("not_cached", "This video has not been loaded before.")
         _limit(request, "videos", settings.videos_per_hour)
-        language, segments = await run_in_threadpool(fetch_transcript, video_id)
+        language, segments = await run_in_threadpool(get_transcript, video_id)
         _check_length(segments)
         title = await run_in_threadpool(fetch_title, video_id)
     except VideoError as e:

@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     custom_api_key: str = ""
     custom_model: str = ""
 
+    # ScriptHaul (scripthaul.com) fetches YouTube captions for us: YouTube blocks hosting servers.
+    # Empty: captions are read straight from YouTube.
+    scripthaul_api_key: str = ""
+
     # The local dev page, and the installed app (Capacitor serves the page from these origins).
     cors_origins: list[str] = ["http://localhost:3000", "https://localhost", "capacitor://localhost"]
     # On Render, the static site's host name (set by render.yaml); it is added to cors_origins.
