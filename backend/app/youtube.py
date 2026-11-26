@@ -173,9 +173,11 @@ def get_transcript(video_id: str) -> tuple[str, list[dict]]:
 
     from .config import settings
 
-    if settings.scripthaul_api_key:
+    # Keys pasted into a dashboard often carry a trailing newline or space, which headers refuse.
+    key = "".join(settings.scripthaul_api_key.split())
+    if key:
         try:
-            return fetch_transcript_scripthaul(video_id, settings.scripthaul_api_key)
+            return fetch_transcript_scripthaul(video_id, key)
         except VideoError as e:
             if e.code != "fetch_failed":
                 raise
